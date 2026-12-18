@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,3 +41,11 @@ jobs:
           name: MIKRAF-perso
           path: MIKRAF.apk
           retention-days: 30
+
+      - name: Garder l'APK dans une release brouillon (invisible au public)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: perso-v1.0.${{ github.run_number }}
+          name: MIKRAF perso sans licence v1.0.${{ github.run_number }}
+          draft: true
+          files: MIKRAF.apk
