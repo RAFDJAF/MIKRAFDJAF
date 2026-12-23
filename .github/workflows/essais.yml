@@ -1,0 +1,52 @@
+name: Essais sur émulateur Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer le projet
+        run: |
+          mkdir p && unzip -q MIKRAFDJAF-projet.zip -d p
+          bash p/scripts/essai-donnees.sh
+          # L'émulateur est en x86_64 : le moteur PHP du téléphone (arm64) n'y tourne pas.
+          # On utilise un PHP 8.3 x86_64 à la place, uniquement pour ces essais. Android interdit à
+          # une appli de lancer ce PHP-là : libphp.so est donc un relais, voir scripts/essais.sh.
+          V=$(curl -fsSL 'https://dl.static-php.dev/static-php-cli/common/?format=json' | grep -oE 'php-8\.3\.[0-9]+-cli-linux-x86_64\.tar\.gz' | sort -V | tail -1)
+          echo "PHP : $V"
+          curl -fsSL "https://dl.static-php.dev/static-php-cli/common/$V" | tar xz
+          mkdir -p p/app/src/main/jniLibs/x86_64 && cp p/scripts/essais-relais.sh p/app/src/main/jniLibs/x86_64/libphp.so
+          sed -i 's/listOf("arm64-v8a")/listOf("x86_64")/' p/app/build.gradle.kts
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: cd p && gradle assembleDebug assembleDebugAndroidTest --no-daemon
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash p/scripts/essais.sh
+      - if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          for f in captures/*.png; do [ -f "$f" ] || continue
+            convert "$f" -resize 360x -quality 60 o.jpg; echo "IMG $(basename "$f") $(base64 -w0 o.jpg)"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures, path: captures }
