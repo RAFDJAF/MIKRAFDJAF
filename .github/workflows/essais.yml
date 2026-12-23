@@ -1,8 +1,7 @@
 name: Essais sur émulateur Android
 
 on:
-  workflow_dispatch:
-  push:
+  workflow_dispatch: # lancement manuel seulement
 
 permissions:
   contents: read
@@ -11,21 +10,11 @@ jobs:
   essais:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [nouveau]
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - name: Préparer le projet
         run: |
           mkdir p && unzip -q MIKRAFDJAF-projet.zip -d p
-          if [ "${{ matrix.code }}" = ancien ]; then
-            git show 442748f:MIKRAFDJAF-projet.zip > ancien.zip
-            unzip -o -q ancien.zip 'app/src/main/java/*' -d p
-            find p -name 'SiteUpdater.kt' -delete; find p -name 'DownloadSaver.kt' -delete; find p -name 'UpdateTest.kt' -delete
-          fi
           bash p/scripts/essai-donnees.sh
           # L'émulateur est en x86_64 : le moteur PHP du téléphone (arm64) n'y tourne pas.
           # On utilise un PHP 8.3 x86_64 à la place, uniquement pour ces essais. Android interdit à
@@ -58,4 +47,4 @@ jobs:
             convert "$f" -resize 360x -quality 60 o.jpg; echo "IMG $(basename "$f") $(base64 -w0 o.jpg)"; done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "captures-${{ matrix.code }}", path: captures }
+        with: { name: captures, path: captures }
