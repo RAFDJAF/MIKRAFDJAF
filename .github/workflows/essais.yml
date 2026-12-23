@@ -1,7 +1,9 @@
 name: Essais sur émulateur Android
 
 on:
-  workflow_dispatch: # lancement manuel seulement
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
 
 permissions:
   contents: read
